@@ -51,6 +51,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +71,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -253,7 +253,7 @@ private fun ViewportAndResultsSection(
         is ForensicPipelineState.Error -> {
             TacticalPanelCard(accentColor = MaterialTheme.colorScheme.error) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HudBadge(text = "ERR // PIPELINE FAULT", color = MaterialTheme.colorScheme.error)
+                    HudBadge(text = "خطای پردازش", color = MaterialTheme.colorScheme.error)
                     Text(
                         text = pipeline.message,
                         style = MaterialTheme.typography.bodyLarge,
@@ -319,9 +319,10 @@ private fun IdlePreviewViewport(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "مانیتور ورودی // OPTICAL FEED",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    text = "پنجره دید اپتیکی",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.Bold
                 )
                 HudBadge(text = state.inputMode.code, color = MaterialTheme.colorScheme.primary)
             }
@@ -339,13 +340,13 @@ private fun IdlePreviewViewport(
                     if (state.videoPreviewFrame != null) {
                         Image(
                             bitmap = state.videoPreviewFrame.asImageBitmap(),
-                            contentDescription = "پیش‌نمایش فریم اول ویدیو",
+                            contentDescription = "پیش‌نمایش فریم اول فیلم",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit
                         )
                     }
                     HudBadge(
-                        text = if (meta != null) "${meta.width}×${meta.height} • ${meta.estimatedTotalFrames} FRAMES" else "VIDEO LOADED",
+                        text = if (meta != null) "${meta.width}×${meta.height} • ${meta.estimatedTotalFrames} فریم" else "فیلم بارگذاری شد",
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -355,20 +356,20 @@ private fun IdlePreviewViewport(
                 if (meta != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         TelemetryMetricBox(
-                            label = "مدت ویدیو",
+                            label = "مدت فیلم",
                             value = formatDurationMs(meta.durationMs),
                             accent = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.weight(1f)
                         )
                         TelemetryMetricBox(
-                            label = "فریم کل",
+                            label = "تعداد کل فریم",
                             value = "${meta.estimatedTotalFrames}",
                             accent = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         TelemetryMetricBox(
                             label = "نرخ فریم",
-                            value = "%.1f fps".format(meta.frameRate),
+                            value = "${meta.frameRate.toInt()} بر ثانیه",
                             accent = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.weight(1f)
                         )
@@ -390,7 +391,7 @@ private fun IdlePreviewViewport(
                         contentScale = ContentScale.Fit
                     )
                     HudBadge(
-                        text = "${state.primaryPreviewBitmap.width}×${state.primaryPreviewBitmap.height} RAW",
+                        text = "ابعاد خام: ${state.primaryPreviewBitmap.width}×${state.primaryPreviewBitmap.height}",
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -398,7 +399,6 @@ private fun IdlePreviewViewport(
                     )
                 }
             } else {
-                // Hero Tactical Empty State
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -421,8 +421,8 @@ private fun IdlePreviewViewport(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        MaterialTheme.colorScheme.background.copy(alpha = 0.25f),
-                                        MaterialTheme.colorScheme.background.copy(alpha = 0.88f)
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.2f),
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.9f)
                                     )
                                 )
                             )
@@ -431,13 +431,13 @@ private fun IdlePreviewViewport(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "آماده دریافت فایل تار یا فیلم دوربین مداربسته (DVR)",
+                                text = "آماده دریافت تصویر تار یا فیلم دوربین مداربسته",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "تصویر تکی، چند تصویر کمکی یا ویدیو بدون محدودیت حجم انتخاب کنید.",
+                                text = "برای انتخاب فایل ضربه بزنید؛ تصویر تکی، چند تصویر مرجع یا فیلم بدون محدودیت حجم پشتیبانی می‌شود.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -467,12 +467,13 @@ private fun CompletedResultViewport(
             ) {
                 Column {
                     Text(
-                        text = "خروجی شفاف‌سازی‌شده // RESTORED",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        text = "نتیجه نهایی شفاف‌سازی",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${result.outputWidth}×${result.outputHeight} • پردازش در ${formatDurationMs(result.durationProcessedMs)}",
+                        text = "وضوح خروجی: ${result.outputWidth}×${result.outputHeight} • مدت پردازش: ${formatDurationMs(result.durationProcessedMs)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -519,7 +520,6 @@ private fun CompletedResultViewport(
                 }
             }
 
-            // Target counts quick strip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -541,7 +541,7 @@ private fun CompletedResultViewport(
                         Icon(Icons.Filled.Face, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "${result.faces.size} چهره",
+                            text = "${result.faces.size} چهره استخراج‌شده",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
@@ -566,7 +566,7 @@ private fun CompletedResultViewport(
                         Icon(Icons.Filled.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "${result.plates.size} پلاک",
+                            text = "${result.plates.size} پلاک شناسایی‌شده",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.tertiary,
                             fontWeight = FontWeight.Bold
@@ -575,7 +575,6 @@ private fun CompletedResultViewport(
                 }
             }
 
-            // Export Actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -618,13 +617,15 @@ private fun ControlsAndPipelineSection(
 ) {
     var showFineTuning by remember { mutableStateOf(false) }
 
-    // 1. Input Mode & File Selection Card
+    // Unified Console Control Panel
     TacticalPanelCard(accentColor = MaterialTheme.colorScheme.primary) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Source Input Section
             Text(
-                text = "۱. ورودی رسانه // SOURCE ACQUISITION",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
+                text = "منبع ورودی رسانه",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
             )
 
             Row(
@@ -672,7 +673,7 @@ private fun ControlsAndPipelineSection(
                     ) {
                         Icon(Icons.Filled.VideoFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("از گالری", maxLines = 1)
+                        Text("انتخاب از گالری", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = onPickVideoFile,
@@ -682,11 +683,11 @@ private fun ControlsAndPipelineSection(
                     ) {
                         Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("فایل DVR / سیستم", maxLines = 1)
+                        Text("فایل ضبط دوربین", maxLines = 1)
                     }
                 }
                 Text(
-                    text = "پردازش جریانی فریم‌به‌فریم بدون محدودیت حجم فایل؛ فریم به فریم شفاف و با فرمت MP4 خروجی گرفته می‌شود.",
+                    text = "پردازش جریانی فریم‌به‌فریم بدون محدودیت حجم انجام می‌شود و زمان تقریبی پایان به‌صورت زنده نمایش داده خواهد شد.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -714,14 +715,14 @@ private fun ControlsAndPipelineSection(
                         ) {
                             Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("کمکی (${state.referenceImages.size}/۶)", maxLines = 1)
+                            Text("تصاویر کمکی (${state.referenceImages.size}/۶)", maxLines = 1)
                         }
                     }
                 }
 
                 if (state.inputMode == MediaInputMode.IMAGE_MULTI_FUSION) {
                     Text(
-                        text = "برای تصاویر بسیار تار، ۲ تا ۶ تصویر دیگر از همان صحنه/زاویه اضافه کنید تا موتور هم‌ترازی چندفریمی جزئیات پنهان را ترکیب و بازسازی کند.",
+                        text = "برای تصاویر بسیار تار، ۲ تا ۶ تصویر دیگر از همان صحنه اضافه کنید تا موتور هم‌ترازی از همه آن‌ها برای بازیابی جزئیات کمک بگیرد.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -770,21 +771,20 @@ private fun ControlsAndPipelineSection(
                     }
                 }
             }
-        }
-    }
 
-    // 2. Output Resolution Selector (360p, 760p, 720p, 1080p HD, 4K UHD)
-    TacticalPanelCard(accentColor = MaterialTheme.colorScheme.secondary) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+
+            // Output Resolution Section
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(Icons.Filled.HighQuality, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
                 Text(
-                    text = "۲. ${stringResource(R.string.label_output_quality)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    text = stringResource(R.string.label_output_quality),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
@@ -797,13 +797,13 @@ private fun ControlsAndPipelineSection(
                         selected = state.selectedResolution == res,
                         onClick = { viewModel.selectResolution(res) },
                         label = {
-                            Text("${res.code} (${res.width}×${res.height})", maxLines = 1)
+                            Text("${res.labelFa} (${res.width}×${res.height})", maxLines = 1)
                         },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                             selectedLabelColor = MaterialTheme.colorScheme.secondary
                         ),
-                        modifier = Modifier.testTag("res_${res.code}")
+                        modifier = Modifier.testTag("res_${res.name.lowercase()}")
                     )
                 }
             }
@@ -815,7 +815,7 @@ private fun ControlsAndPipelineSection(
         }
     }
 
-    // 3. DVR / Forensic Preset & Fine Tuning
+    // DVR & Optical Calibration Card
     TacticalPanelCard(accentColor = MaterialTheme.colorScheme.tertiary) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -824,9 +824,10 @@ private fun ControlsAndPipelineSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "۳. ${stringResource(R.string.label_dvr_preset)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.tertiary
+                    text = stringResource(R.string.label_dvr_preset),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    fontWeight = FontWeight.Bold
                 )
                 TextButton(onClick = { showFineTuning = !showFineTuning }) {
                     Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -860,19 +861,19 @@ private fun ControlsAndPipelineSection(
 
             AnimatedVisibility(visible = showFineTuning) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TacticalSliderRow("شدت شفاف‌سازی و تیزکردن (Deblur)", state.parameters.sharpness) { v ->
+                    TacticalSliderRow("شدت شفاف‌سازی و رفع تاری", state.parameters.sharpness) { v ->
                         viewModel.updateParameters { it.copy(sharpness = v) }
                     }
-                    TacticalSliderRow("حذف نویز و برفک DVR", state.parameters.denoise) { v ->
+                    TacticalSliderRow("حذف نویز و برفک دوربین مداربسته", state.parameters.denoise) { v ->
                         viewModel.updateParameters { it.copy(denoise = v) }
                     }
-                    TacticalSliderRow("کنتراست موضعی (CLAHE)", state.parameters.contrastBoost) { v ->
+                    TacticalSliderRow("کنتراست موضعی صحنه", state.parameters.contrastBoost) { v ->
                         viewModel.updateParameters { it.copy(contrastBoost = v) }
                     }
-                    TacticalSliderRow("روشن‌سازی دید در شب (Gamma)", state.parameters.gammaLift) { v ->
+                    TacticalSliderRow("تقویت نور در تاریکی و دید شب", state.parameters.gammaLift) { v ->
                         viewModel.updateParameters { it.copy(gammaLift = v) }
                     }
-                    TacticalSliderRow("مهار نور چراغ و بازتاب پلاک", state.parameters.glareSuppress) { v ->
+                    TacticalSliderRow("مهار نور شدید چراغ و پلاک", state.parameters.glareSuppress) { v ->
                         viewModel.updateParameters { it.copy(glareSuppress = v) }
                     }
                     Row(
@@ -880,7 +881,7 @@ private fun ControlsAndPipelineSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("رفع خطوط شانه‌ای آنالوگ (De-interlace)", style = MaterialTheme.typography.bodyMedium)
+                        Text("رفع خطوط شانه‌ای تصاویر آنالوگ", style = MaterialTheme.typography.bodyMedium)
                         Switch(
                             checked = state.parameters.deinterlace,
                             onCheckedChange = { checked ->
@@ -893,7 +894,7 @@ private fun ControlsAndPipelineSection(
         }
     }
 
-    // 4. AI Engine Mode + Launch Button + Pre-Estimated Time
+    // Engine Mode + Launch Button + Pre-Estimated Time
     TacticalPanelCard(accentColor = MaterialTheme.colorScheme.primary) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -902,9 +903,10 @@ private fun ControlsAndPipelineSection(
             ) {
                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Text(
-                    text = "۴. موتور هوش مصنوعی جمنای",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    text = "حالت موتور بازسازی و تحلیل",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
@@ -938,6 +940,7 @@ private fun ControlsAndPipelineSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
                         HudBadge(
                             text = mode.code,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -967,7 +970,7 @@ private fun ControlsAndPipelineSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "≈ ${formatDurationMs(state.preEstimatedMs + extraAiMs)}",
+                        text = "حدود ${formatDurationMs(state.preEstimatedMs + extraAiMs)}",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.tertiary,
                         fontWeight = FontWeight.Bold
@@ -1020,9 +1023,10 @@ private fun TacticalSliderRow(
         ) {
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                "${(value * 100).toInt()}%",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                "${(value * 100).toInt()}٪",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
             )
         }
         Slider(

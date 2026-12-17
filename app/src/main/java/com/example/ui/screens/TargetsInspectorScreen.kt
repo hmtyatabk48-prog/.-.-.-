@@ -95,7 +95,7 @@ fun TargetsInspectorScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "ابتدا یک تصویر یا ویدیو را در ایستگاه پردازش شفاف‌سازی کنید تا چهره‌ها، پلاک‌ها و گزارش هوشمند در این بخش تفکیک شوند.",
+                        text = "ابتدا یک تصویر یا فیلم را در ایستگاه پردازش شفاف‌سازی کنید تا چهره‌ها، پلاک‌ها و گزارش صحنه در این بخش جدا شوند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -118,7 +118,6 @@ fun TargetsInspectorScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Detected Faces Section
         item {
             TacticalPanelCard(accentColor = MaterialTheme.colorScheme.primary) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -139,12 +138,12 @@ fun TargetsInspectorScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        HudBadge(text = "${bundle.faces.size} SUBJECTS", color = MaterialTheme.colorScheme.primary)
+                        HudBadge(text = "${bundle.faces.size} نفر", color = MaterialTheme.colorScheme.primary)
                     }
 
                     if (bundle.faces.isEmpty()) {
                         Text(
-                            text = "چهره‌ای با وضوح کافی در کادر شناسایی نشد. می‌توانید حالت «رفع تاری حرکتی» یا کیفیت ۱۰۸۰p/4K را امتحان کنید.",
+                            text = "چهره‌ای با وضوح کافی در کادر شناسایی نشد. می‌توانید حالت «رفع تاری حرکتی» یا کیفیت ۱۰۸۰ یا ۴کا را امتحان کنید.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -158,7 +157,7 @@ fun TargetsInspectorScreen(
                                             val res = MediaExporter.saveBitmapToGallery(
                                                 context,
                                                 face.cropBitmap,
-                                                "Sentinel_Face_${face.id}"
+                                                "Didban_Face_${face.id}"
                                             )
                                             val msg = if (res.isSuccess) "تصویر چهره ذخیره شد" else "خطا در ذخیره"
                                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -172,7 +171,6 @@ fun TargetsInspectorScreen(
             }
         }
 
-        // 2. Detected License Plates Section
         item {
             TacticalPanelCard(accentColor = MaterialTheme.colorScheme.tertiary) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -193,12 +191,12 @@ fun TargetsInspectorScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        HudBadge(text = "${bundle.plates.size} PLATES", color = MaterialTheme.colorScheme.tertiary)
+                        HudBadge(text = "${bundle.plates.size} پلاک", color = MaterialTheme.colorScheme.tertiary)
                     }
 
                     if (bundle.plates.isEmpty()) {
                         Text(
-                            text = "پلاک مستقیمی توسط موتور OCR محلی جدا نشد. اگر پلاک خیلی تار است، گزارش جمنای زیر یا حالت «شکار پلاک و نور چراغ» را اجرا کنید.",
+                            text = "پلاک مستقیمی توسط تشخیص‌گر متنی جدا نشد. اگر پلاک بسیار تار است، تحلیل پیشرفته صحنه یا حالت «شکار پلاک و مهار نور» را امتحان کنید.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -216,7 +214,7 @@ fun TargetsInspectorScreen(
                                             val res = MediaExporter.saveBitmapToGallery(
                                                 context,
                                                 plate.cropBitmap,
-                                                "Sentinel_Plate_${plate.id}"
+                                                "Didban_Plate_${plate.id}"
                                             )
                                             val msg = if (res.isSuccess) "تصویر پلاک ذخیره شد" else "خطا در ذخیره"
                                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -230,7 +228,6 @@ fun TargetsInspectorScreen(
             }
         }
 
-        // 3. Gemini Forensic Intelligence Report
         item {
             TacticalPanelCard(accentColor = MaterialTheme.colorScheme.secondary) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -251,7 +248,7 @@ fun TargetsInspectorScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        HudBadge(text = "GEMINI-4", color = MaterialTheme.colorScheme.secondary)
+                        HudBadge(text = "تحلیلگر پیشرفته", color = MaterialTheme.colorScheme.secondary)
                     }
 
                     if (state.isRunningExtraAi) {
@@ -260,13 +257,13 @@ fun TargetsInspectorScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("در حال تحلیل جزئیات صحنه و پلاک‌ها با هوش مصنوعی...", style = MaterialTheme.typography.bodyMedium)
+                            Text("در حال بررسی جزئیات صحنه و پلاک‌ها...", style = MaterialTheme.typography.bodyMedium)
                         }
                     } else if (bundle.aiReport != null) {
                         ForensicReportBody(bundle.aiReport)
                     } else {
                         Text(
-                            text = "برای استخراج تحلیل متنی پلاک‌های نیمه‌خوانا، نوع خودرو و جزئیات امنیتی، تحلیل هوشمند را اجرا کنید.",
+                            text = "برای بررسی متنی پلاک‌های نیمه‌خوانا، نوع خودرو و جزئیات امنیتی صحنه، تحلیل پیشرفته را اجرا کنید.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -278,7 +275,7 @@ fun TargetsInspectorScreen(
                         ) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("اجرای تحلیل هوشمند جمنای روی خروجی")
+                            Text("اجرای تحلیل پیشرفته روی خروجی")
                         }
                     }
                 }
@@ -318,13 +315,13 @@ private fun FaceCropCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = face.label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "فریم #${face.frameIndex + 1}",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "فریم ${face.frameIndex + 1}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -374,8 +371,8 @@ private fun PlateCropRow(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "اطمینان ${(plate.confidence * 100).roundToInt()}% • فریم #${plate.frameIndex + 1}",
-                style = MaterialTheme.typography.labelSmall,
+                text = "دقت ${(plate.confidence * 100).roundToInt()}٪ • فریم ${plate.frameIndex + 1}",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -405,7 +402,7 @@ private fun ForensicReportBody(report: ForensicAiReport) {
             ReportBlock("ارزیابی کلی صحنه", report.sceneAssessment)
         }
         if (report.lightingAndArtifacts.isNotBlank()) {
-            ReportBlock("وضعیت نور و نویز DVR", report.lightingAndArtifacts)
+            ReportBlock("وضعیت نور و نویز تصویر", report.lightingAndArtifacts)
         }
         if (report.plateCandidates.isNotEmpty()) {
             ReportBlock("پلاک‌های احتمالی شناسایی‌شده", report.plateCandidates.joinToString("  •  "))
@@ -414,7 +411,7 @@ private fun ForensicReportBody(report: ForensicAiReport) {
             ReportBlock("مشخصات خودروها", report.vehicleDescriptions.joinToString("\n• ", prefix = "• "))
         }
         if (report.subjectDescriptions.isNotEmpty()) {
-            ReportBlock("مشخصات افراد / سوژه‌ها", report.subjectDescriptions.joinToString("\n• ", prefix = "• "))
+            ReportBlock("مشخصات افراد و سوژه‌ها", report.subjectDescriptions.joinToString("\n• ", prefix = "• "))
         }
         if (report.forensicRecommendations.isNotEmpty()) {
             ReportBlock("پیشنهادهای اپتیکی برای وضوح بیشتر", report.forensicRecommendations.joinToString("\n• ", prefix = "• "))

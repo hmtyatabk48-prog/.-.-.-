@@ -82,14 +82,14 @@ import java.io.File
 import kotlin.math.roundToInt
 
 fun formatDurationMs(ms: Long): String {
-    if (ms <= 0L) return "< ۱ ثانیه"
+    if (ms <= 0L) return "کمتر از ۱ ثانیه"
     val totalSec = (ms / 1000L).coerceAtLeast(1L)
     val mins = totalSec / 60L
     val secs = totalSec % 60L
     return if (mins > 0) {
-        "${mins} دقیقه و ${secs} ثانیه"
+        "$mins دقیقه و $secs ثانیه"
     } else {
-        "${secs} ثانیه"
+        "$secs ثانیه"
     }
 }
 
@@ -97,7 +97,7 @@ fun formatMonoTimer(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
     val mins = totalSec / 60L
     val secs = totalSec % 60L
-    return "%02d:%02d".format(mins, secs)
+    return "$mins:${secs.toString().padStart(2, '0')}"
 }
 
 @Composable
@@ -105,8 +105,8 @@ fun TacticalGridBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-    val glowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+    val glowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f)
     val bgColor = MaterialTheme.colorScheme.background
 
     Box(
@@ -116,19 +116,19 @@ fun TacticalGridBackground(
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(glowColor, Color.Transparent),
-                        center = Offset(size.width * 0.5f, size.height * 0.15f),
-                        radius = size.maxDimension * 0.7f
+                        center = Offset(size.width * 0.5f, size.height * 0.14f),
+                        radius = size.maxDimension * 0.72f
                     )
                 )
-                val step = 32.dp.toPx()
+                val step = 34.dp.toPx()
                 var x = 0f
                 while (x < size.width) {
-                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.8f)
+                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.75f)
                     x += step
                 }
                 var y = 0f
                 while (y < size.height) {
-                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 0.8f)
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 0.75f)
                     y += step
                 }
             },
@@ -142,7 +142,7 @@ fun TacticalPanelCard(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     content: @Composable () -> Unit
 ) {
-    val panelColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+    val panelColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     val borderColor = MaterialTheme.colorScheme.outline
 
     Box(
@@ -151,23 +151,19 @@ fun TacticalPanelCard(
             .background(panelColor)
             .border(1.dp, borderColor, MaterialTheme.shapes.medium)
             .drawBehind {
-                val bracketLen = 14.dp.toPx()
-                val strokeW = 2.dp.toPx()
+                val bracketLen = 12.dp.toPx()
+                val strokeW = 1.8.dp.toPx()
                 val inset = 1.dp.toPx()
-                // Top-left bracket
                 drawLine(accentColor, Offset(inset, inset), Offset(inset + bracketLen, inset), strokeW)
                 drawLine(accentColor, Offset(inset, inset), Offset(inset, inset + bracketLen), strokeW)
-                // Top-right bracket
                 drawLine(accentColor, Offset(size.width - inset, inset), Offset(size.width - inset - bracketLen, inset), strokeW)
                 drawLine(accentColor, Offset(size.width - inset, inset), Offset(size.width - inset, inset + bracketLen), strokeW)
-                // Bottom-left bracket
                 drawLine(accentColor, Offset(inset, size.height - inset), Offset(inset + bracketLen, size.height - inset), strokeW)
                 drawLine(accentColor, Offset(inset, size.height - inset), Offset(inset, size.height - inset - bracketLen), strokeW)
-                // Bottom-right bracket
                 drawLine(accentColor, Offset(size.width - inset, size.height - inset), Offset(size.width - inset - bracketLen, size.height - inset), strokeW)
                 drawLine(accentColor, Offset(size.width - inset, size.height - inset), Offset(size.width - inset, size.height - inset - bracketLen), strokeW)
             }
-            .padding(16.dp)
+            .padding(14.dp)
     ) {
         content()
     }
@@ -188,7 +184,7 @@ fun TacticalStatusHeader(
     )
 
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         shape = MaterialTheme.shapes.small,
         modifier = modifier.fillMaxWidth()
@@ -206,15 +202,15 @@ fun TacticalStatusHeader(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Shield,
-                    contentDescription = "Sentinel Optics Security Core",
+                    contentDescription = stringResource(R.string.app_name),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.app_name).uppercase(),
-                        style = MaterialTheme.typography.titleSmall,
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -230,7 +226,7 @@ fun TacticalStatusHeader(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.hud_status_online),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -261,7 +257,7 @@ fun HudBadge(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodySmall,
             color = color,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -298,7 +294,7 @@ fun ScanningProgressHud(
             ) {
                 HudBadge(text = progress.stageCode, color = primaryColor)
                 Text(
-                    text = "${(progress.progressFraction * 100).roundToInt()}%",
+                    text = "${(progress.progressFraction * 100).roundToInt()}٪",
                     style = MaterialTheme.typography.titleMedium,
                     color = primaryColor,
                     fontWeight = FontWeight.Bold
@@ -312,7 +308,6 @@ fun ScanningProgressHud(
                 fontWeight = FontWeight.Medium
             )
 
-            // Live frame preview with laser scanner overlay
             if (progress.livePreviewBitmap != null) {
                 Box(
                     modifier = Modifier
@@ -363,27 +358,26 @@ fun ScanningProgressHud(
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
 
-            // Telemetry grid: Frame counter, FPS, Elapsed, ETA
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TelemetryMetricBox(
-                    label = "ETA باقی‌مانده",
+                    label = "زمان باقی‌مانده",
                     value = formatDurationMs(progress.estimatedRemainingMs),
                     accent = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
                 )
                 TelemetryMetricBox(
-                    label = "فریم",
-                    value = "${progress.currentFrame}/${progress.totalFrames}",
+                    label = "شمارنده فریم",
+                    value = "${progress.currentFrame} از ${progress.totalFrames}",
                     accent = secondaryColor,
                     modifier = Modifier.weight(1f)
                 )
                 TelemetryMetricBox(
-                    label = if (progress.processingFps > 0f) "سرعت" else "سپری‌شده",
+                    label = if (progress.processingFps > 0f) "سرعت پردازش" else "زمان سپری‌شده",
                     value = if (progress.processingFps > 0f) {
-                        "%.1f fps".format(progress.processingFps)
+                        "${progress.processingFps.roundToInt()} فریم/ث"
                     } else {
                         formatMonoTimer(progress.elapsedMs)
                     },
@@ -426,7 +420,7 @@ fun TelemetryMetricBox(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -465,7 +459,7 @@ fun BeforeAfterComparisonViewer(
                 .aspectRatio(aspect)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .border(1.dp, MaterialTheme.colorScheme.outlineBrightIfAvailable(), MaterialTheme.shapes.medium)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .pointerInput(originalBitmap) {
                     if (originalBitmap != null) {
                         detectHorizontalDragGestures { change, _ ->
@@ -478,7 +472,6 @@ fun BeforeAfterComparisonViewer(
             val totalWidthPx = constraints.maxWidth.toFloat()
             val dividerX = totalWidthPx * splitFraction
 
-            // Base: Enhanced image
             Image(
                 bitmap = enhancedBitmap.asImageBitmap(),
                 contentDescription = "تصویر شفاف‌سازی‌شده نهایی",
@@ -486,11 +479,9 @@ fun BeforeAfterComparisonViewer(
                 contentScale = ContentScale.Fit
             )
 
-            // Left side (or split side): Original blurry image if available
             if (originalBitmap != null) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     clipRect(left = 0f, top = 0f, right = size.width * splitFraction, bottom = size.height) {
-                        // Draw original scaled identically to Fit
                         val imgRatio = originalBitmap.width.toFloat() / originalBitmap.height.coerceAtLeast(1)
                         val boxRatio = size.width / size.height
                         val drawW: Float
@@ -513,7 +504,6 @@ fun BeforeAfterComparisonViewer(
                 }
             }
 
-            // Tactical Bounding Boxes for Faces & Plates on Enhanced side
             if (showTargetBoxes && (faces.isNotEmpty() || plates.isNotEmpty())) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val imgRatio = enhancedBitmap.width.toFloat() / enhancedBitmap.height.coerceAtLeast(1)
@@ -547,7 +537,6 @@ fun BeforeAfterComparisonViewer(
                 }
             }
 
-            // Interactive Split Handle
             if (originalBitmap != null) {
                 Box(
                     modifier = Modifier
@@ -575,16 +564,15 @@ fun BeforeAfterComparisonViewer(
                     }
                 }
 
-                // Labels
                 HudBadge(
-                    text = "خام / تار",
+                    text = "تصویر خام",
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
                 )
                 HudBadge(
-                    text = "شفاف‌سازی‌شده",
+                    text = "شفاف‌شده",
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -624,10 +612,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawReticleBox(
     }
     drawPath(path, color = color, style = Stroke(width = 4f, cap = StrokeCap.Square))
 }
-
-@Composable
-private fun androidx.compose.material3.ColorScheme.outlineBrightIfAvailable(): Color =
-    this.outlineVariant
 
 @Composable
 fun ForensicVideoPlayer(

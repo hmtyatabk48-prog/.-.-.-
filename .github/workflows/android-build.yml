@@ -1,0 +1,38 @@
+name: ساخت خودکار فایل نصبی اندروید
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: دریافت کد پروژه
+        uses: actions/checkout@v4
+
+      - name: راه‌اندازی جاوا
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: تنظیم دسترسی اجرای گریدل
+        run: chmod +x gradlew
+
+      - name: ساخت کلید امضای آزمایشی برای بیلد
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: کامپایل و ساخت فایل نصبی اندروید
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: آپلود فایل نصبی برای دانلود
+        uses: actions/upload-artifact@v4
+        with:
+          name: didban-optic-android-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

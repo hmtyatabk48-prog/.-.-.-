@@ -162,7 +162,7 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
             val items = withContext(Dispatchers.IO) {
                 uris.take(6).mapIndexed { index, uri ->
                     val thumb = ForensicImageProcessor.loadNormalizedBitmap(context, uri, maxInitialDim = 640)
-                    ReferenceImageItem(uri = uri, thumbnail = thumb, label = "REF-${index + 1}")
+                    ReferenceImageItem(uri = uri, thumbnail = thumb, label = "مرجع ${index + 1}")
                 }
             }
             _uiState.update { state ->
@@ -288,8 +288,8 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                 it.copy(
                     pipelineState = ForensicPipelineState.Processing(
                         ProcessingProgress(
-                            stageTitleFa = "بارگذاری ماتریس پیکسل و کالیبراسیون اپتیکی...",
-                            stageCode = "CALIBRATE",
+                            stageTitleFa = "بارگذاری ماتریس پیکسل و تنظیم اپتیک...",
+                            stageCode = "آماده‌سازی",
                             currentFrame = 1,
                             totalFrames = 1 + state.referenceImages.size,
                             progressFraction = 0.08f,
@@ -318,8 +318,8 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                             s.copy(
                                 pipelineState = ForensicPipelineState.Processing(
                                     ProcessingProgress(
-                                        stageTitleFa = "تلفیق و هم‌ترازی ${refBitmaps.size + 1} فریم مرجع...",
-                                        stageCode = "MULTI-FUSION",
+                                        stageTitleFa = "تلفیق و هم‌ترازی ${refBitmaps.size + 1} تصویر مرجع...",
+                                        stageCode = "تلفیق تصاویر",
                                         currentFrame = (step * refBitmaps.size).toInt().coerceAtLeast(1),
                                         totalFrames = refBitmaps.size + 1,
                                         progressFraction = 0.1f + step * 0.25f,
@@ -348,7 +348,7 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                             pipelineState = ForensicPipelineState.Processing(
                                 ProcessingProgress(
                                     stageTitleFa = "شفاف‌سازی، رفع تاری و ارتقای وضوح (${state.selectedResolution.code})...",
-                                    stageCode = "DSP-RESTORE",
+                                    stageCode = "شفاف‌سازی",
                                     currentFrame = 1,
                                     totalFrames = 1,
                                     progressFraction = 0.35f + stageFrac * 0.35f,
@@ -373,8 +373,8 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                     s.copy(
                         pipelineState = ForensicPipelineState.Processing(
                             ProcessingProgress(
-                                stageTitleFa = "بازسازی عمیق با مدل تصویری جمنای (ممکن است ۳۰ تا ۶۰ ثانیه طول بکشد)...",
-                                stageCode = "GEMINI-VISION",
+                                stageTitleFa = "بازسازی عمیق تصویر (ممکن است ۳۰ تا ۶۰ ثانیه زمان ببرد)...",
+                                stageCode = "بازسازی عمیق",
                                 progressFraction = 0.76f,
                                 estimatedRemainingMs = 28_000L,
                                 elapsedMs = elapsed,
@@ -397,18 +397,18 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, "Gemini deep restore failed; keeping DSP output", e)
-                    aiNotice = "بازسازی تصویری جمنای در دسترس نبود (${e.localizedMessage ?: "خطای سرویس"})؛ خروجی شفاف‌سازی DSP ذخیره شد."
+                    Log.w(TAG, "Deep restore failed; keeping local output", e)
+                    aiNotice = "بازسازی عمیق در دسترس نبود؛ خروجی موتور اپتیکی محلی ذخیره شد."
                 }
             }
 
-            // Face & License Plate Extraction via ML Kit
+            // Face & License Plate Extraction
             _uiState.update { s ->
                 s.copy(
                     pipelineState = ForensicPipelineState.Processing(
                         ProcessingProgress(
                             stageTitleFa = "استخراج و تفکیک خودکار چهره‌ها و پلاک خودروها...",
-                            stageCode = "TARGET-SCAN",
+                            stageCode = "تفکیک سوژه",
                             progressFraction = 0.88f,
                             estimatedRemainingMs = 1_500L,
                             elapsedMs = System.currentTimeMillis() - startMs,
@@ -419,15 +419,14 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
             }
             val (faces, plates) = TargetDetector.detectTargets(finalBitmap, frameIndex = 0)
 
-            // Optional Gemini Forensic Report
             var aiReport = null as com.example.model.ForensicAiReport?
             if (state.aiMode != AiEnhancementMode.OFFLINE_DSP_ONLY) {
                 _uiState.update { s ->
                     s.copy(
                         pipelineState = ForensicPipelineState.Processing(
                             ProcessingProgress(
-                                stageTitleFa = "تحلیل اطلاعاتی پلاک، خودرو و صحنه با هوش مصنوعی...",
-                                stageCode = "INTEL-REPORT",
+                                stageTitleFa = "تحلیل جزئیات پلاک، خودرو و صحنه...",
+                                stageCode = "گزارش صحنه",
                                 progressFraction = 0.94f,
                                 estimatedRemainingMs = 3_000L,
                                 elapsedMs = System.currentTimeMillis() - startMs,
@@ -445,10 +444,10 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: TimeoutCancellationException) {
-                    aiNotice = aiNotice ?: "تحلیل متنی جمنای به پایان زمان رسید؛ خروجی پردازش‌شده و پلاک/چهره‌های محلی آماده است."
+                    aiNotice = aiNotice ?: "تحلیل صحنه به پایان زمان رسید؛ خروجی شفاف‌شده و چهره/پلاک‌ها آماده است."
                 } catch (e: Exception) {
-                    Log.w(TAG, "Gemini intel report failed", e)
-                    aiNotice = aiNotice ?: "گزارش هوشمند جمنای دریافت نشد: ${e.localizedMessage ?: "خطای شبکه"}"
+                    Log.w(TAG, "Scene intel report failed", e)
+                    aiNotice = aiNotice ?: "گزارش تحلیل صحنه دریافت نشد: ${e.localizedMessage ?: "خطای ارتباط"}"
                 }
             }
 
@@ -545,8 +544,8 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                     s.copy(
                         pipelineState = ForensicPipelineState.Processing(
                             ProcessingProgress(
-                                stageTitleFa = "تحلیل اطلاعاتی فریم کلیدی ویدیو با جمنای...",
-                                stageCode = "INTEL-REPORT",
+                                stageTitleFa = "تحلیل جزئیات فریم کلیدی فیلم...",
+                                stageCode = "گزارش صحنه",
                                 currentFrame = result.framesProcessed,
                                 totalFrames = result.framesProcessed,
                                 progressFraction = 0.99f,
@@ -566,7 +565,7 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Video AI report skipped", e)
-                    aiNotice = "گزارش هوشمند جمنای دریافت نشد: ${e.localizedMessage ?: "خطای سرویس"}"
+                    aiNotice = "گزارش تحلیل صحنه دریافت نشد: ${e.localizedMessage ?: "خطای ارتباط"}"
                 }
             }
 
@@ -652,7 +651,7 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update {
                     it.copy(
                         isRunningExtraAi = false,
-                        statusBannerMessage = "خطا در تحلیل جمنای: ${e.localizedMessage ?: "خطای ناشناخته"}"
+                        statusBannerMessage = "خطا در دریافت گزارش صحنه: ${e.localizedMessage ?: "خطای ناشناخته"}"
                     )
                 }
             }

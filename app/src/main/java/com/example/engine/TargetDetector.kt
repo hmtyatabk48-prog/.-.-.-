@@ -79,12 +79,12 @@ object TargetDetector {
                         box.bottom.toFloat() / bitmap.height
                     )
                     DetectedFaceCrop(
-                        id = "FACE-${frameIndex}-${idx}-${UUID.randomUUID().toString().take(4)}",
+                        id = "چهره-${frameIndex}-${idx}-${UUID.randomUUID().toString().take(4)}",
                         normalizedBox = normBox,
                         confidence = 0.92f,
                         cropBitmap = sharpenedCrop,
                         frameIndex = frameIndex,
-                        label = "SUBJECT #${idx + 1}"
+                        label = "نفر ${idx + 1}"
                     )
                 }
                 if (cont.isActive) cont.resume(results)

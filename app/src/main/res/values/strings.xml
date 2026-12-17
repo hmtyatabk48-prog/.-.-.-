@@ -1,19 +1,19 @@
 <resources>
-    <string name="app_name">Sentinel Optics</string>
-    <string name="hud_status_online">SYS.ONLINE // FORENSIC CORE READY</string>
+    <string name="app_name">دیدبان اپتیک</string>
+    <string name="hud_status_online">سامانه فعال • هسته پردازش آماده</string>
     <string name="nav_workstation">ایستگاه پردازش</string>
     <string name="nav_targets">چهره و پلاک</string>
     <string name="nav_archive">پرونده‌های ضبط</string>
     <string name="action_pick_image">انتخاب تصویر</string>
     <string name="action_pick_multi_ref">افزودن تصاویر کمکی</string>
-    <string name="action_pick_video">انتخاب ویدیو / DVR</string>
+    <string name="action_pick_video">انتخاب فیلم</string>
     <string name="action_start_enhance">شروع شفاف‌سازی و بازسازی</string>
     <string name="action_cancel">توقف عملیات</string>
     <string name="action_save_gallery">ذخیره در گالری</string>
     <string name="action_share">اشتراک‌گذاری خروجی</string>
-    <string name="label_output_quality">کیفیت و رزولوشن خروجی</string>
-    <string name="label_dvr_preset">حالت تخصصی دوربین و DVR</string>
-    <string name="label_detected_faces">چهره‌های استخراج‌شده</string>
+    <string name="label_output_quality">کیفیت و وضوح خروجی</string>
+    <string name="label_dvr_preset">حالت تخصصی دوربین و ضبط‌کننده</string>
+    <string name="label_detected_faces">چهره‌های تفکیک‌شده</string>
     <string name="label_detected_plates">پلاک‌های شناسایی‌شده</string>
-    <string name="label_ai_forensic">گزارش تحلیل هوشمند جمنای</string>
+    <string name="label_ai_forensic">گزارش تحلیل پیشرفته صحنه</string>
 </resources>

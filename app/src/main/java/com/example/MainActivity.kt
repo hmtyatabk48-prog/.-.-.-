@@ -29,11 +29,14 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,11 +79,13 @@ class MainActivity : ComponentActivity() {
         // STEP 1: Configure Firebase App Check before any UI, ViewModel, or AI calls
         configureAppCheck(this, intent)
 
-        // STEP 2: Enable Edge-to-Edge and launch Sentinel Optics HUD
+        // STEP 2: Enable Edge-to-Edge and launch Sentinel Optics HUD in native RTL
         enableEdgeToEdge()
         setContent {
             SentinelOpticsTheme {
-                SentinelAppShell()
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SentinelAppShell()
+                }
             }
         }
     }

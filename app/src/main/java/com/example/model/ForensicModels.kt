@@ -12,11 +12,11 @@ enum class OutputResolution(
     val height: Int,
     val subtitleFa: String
 ) {
-    R360P("360p", "۳۶۰p (سریع)", 640, 360, "پیش‌نمایش تاکتیکی سریع"),
-    R760P("760p", "۷۶۰p (استاندارد DVR)", 1352, 760, "بهینه‌شده برای دوربین‌های مداربسته"),
-    R720P("720p", "۷۲۰p HD", 1280, 720, "وضوح بالا با سرعت پردازش متعادل"),
-    R1080P("1080p", "۱۰۸۰p Full HD", 1920, 1080, "شفاف‌سازی کامل جزئیات چهره و پلاک"),
-    R4K("4K", "۴K Ultra HD", 3840, 2160, "بزرگ‌نمایی و بازسازی فوق دقیق")
+    R360P("۳۶۰", "۳۶۰ (سریع)", 640, 360, "پیش‌نمایش تاکتیکی سریع"),
+    R760P("۷۶۰", "۷۶۰ (استاندارد مداربسته)", 1352, 760, "بهینه‌شده برای خروجی دستگاه‌های ضبط تصویر"),
+    R720P("۷۲۰", "۷۲۰ اچ‌دی", 1280, 720, "وضوح بالا با سرعت پردازش متعادل"),
+    R1080P("۱۰۸۰", "۱۰۸۰ تمام‌اچ‌دی", 1920, 1080, "شفاف‌سازی کامل جزئیات چهره و پلاک"),
+    R4K("۴کا", "۴کا فوق‌وضوح", 3840, 2160, "بزرگ‌نمایی و بازسازی فوق دقیق")
 }
 
 enum class DvrPreset(
@@ -26,8 +26,8 @@ enum class DvrPreset(
     val defaultParams: ProcessingParameters
 ) {
     BALANCED(
-        code = "STD-ENHANCE",
-        titleFa = "شفاف‌سازی هوشمند",
+        code = "متعادل",
+        titleFa = "شفاف‌سازی استاندارد",
         descriptionFa = "رفع تاری عمومی، افزایش وضوح و بازیابی جزئیات",
         defaultParams = ProcessingParameters(
             sharpness = 0.72f,
@@ -40,9 +40,9 @@ enum class DvrPreset(
         )
     ),
     DVR_DEINTERLACE(
-        code = "DVR-CCTV",
-        titleFa = "حالت تخصصی DVR",
-        descriptionFa = "حذف خطوط شطرنجی آنالوگ، فشرده‌سازی و نویز CCTV",
+        code = "مداربسته",
+        titleFa = "حالت تخصصی دوربین مداربسته",
+        descriptionFa = "حذف خطوط شانه‌ای آنالوگ، آثار فشرده‌سازی و نویز دوربین",
         defaultParams = ProcessingParameters(
             sharpness = 0.80f,
             denoise = 0.68f,
@@ -54,7 +54,7 @@ enum class DvrPreset(
         )
     ),
     NIGHT_IR(
-        code = "NIGHT-IR",
+        code = "دید شب",
         titleFa = "دید در شب و نور کم",
         descriptionFa = "روشن‌سازی سایه‌های تاریک بدون سفیدشدگی و کاهش برفک",
         defaultParams = ProcessingParameters(
@@ -68,7 +68,7 @@ enum class DvrPreset(
         )
     ),
     MOTION_DEBLUR(
-        code = "DEBLUR-X",
+        code = "ضدحرکت",
         titleFa = "رفع تاری حرکتی",
         descriptionFa = "تیزسازی لبه‌ها برای خودروها و سوژه‌های در حال حرکت",
         defaultParams = ProcessingParameters(
@@ -82,9 +82,9 @@ enum class DvrPreset(
         )
     ),
     PLATE_GLARE(
-        code = "PLATE-LOCK",
-        titleFa = "شکار پلاک و نور چراغ",
-        descriptionFa = "مهار نور شدید چراغ خودرو و استخراج حداکثری حروف پلاک",
+        code = "پلاک‌خوان",
+        titleFa = "شکار پلاک و مهار نور",
+        descriptionFa = "کاهش خیرگی نور چراغ خودرو و استخراج حداکثری حروف پلاک",
         defaultParams = ProcessingParameters(
             sharpness = 0.92f,
             denoise = 0.42f,
@@ -98,36 +98,36 @@ enum class DvrPreset(
 }
 
 data class ProcessingParameters(
-    val sharpness: Float = 0.72f,       // 0f..1f
-    val denoise: Float = 0.45f,         // 0f..1f
-    val contrastBoost: Float = 0.50f,   // 0f..1f
-    val gammaLift: Float = 0.15f,       // 0f..1f
+    val sharpness: Float = 0.72f,
+    val denoise: Float = 0.45f,
+    val contrastBoost: Float = 0.50f,
+    val gammaLift: Float = 0.15f,
     val deinterlace: Boolean = false,
-    val glareSuppress: Float = 0.25f,   // 0f..1f
-    val temporalBlend: Float = 0.35f    // 0f..1f
+    val glareSuppress: Float = 0.25f,
+    val temporalBlend: Float = 0.35f
 )
 
 enum class MediaInputMode(val titleFa: String, val code: String) {
-    IMAGE_SINGLE("تصویر تکی", "IMG-1X"),
-    IMAGE_MULTI_FUSION("ترکیب چند تصویر (تصاویر سخت)", "FUSION-NX"),
-    VIDEO_FRAME_BY_FRAME("ویدیو فریم‌به‌فریم (نامحدود)", "VID-STREAM")
+    IMAGE_SINGLE("تصویر تکی", "تک‌فریم"),
+    IMAGE_MULTI_FUSION("ترکیب چند تصویر", "تلفیقی"),
+    VIDEO_FRAME_BY_FRAME("فیلم فریم‌به‌فریم", "جریانی")
 }
 
 enum class AiEnhancementMode(val titleFa: String, val code: String, val subtitleFa: String) {
     LOCAL_PLUS_GEMINI_INTEL(
-        titleFa = "DSP + تحلیل هوشمند جمنای",
-        code = "HYBRID-INTEL",
-        subtitleFa = "شفاف‌سازی محلی + گزارش پلاک و چهره با جمنای"
+        titleFa = "پردازش اپتیکی + تحلیل صحنه",
+        code = "ترکیبی",
+        subtitleFa = "شفاف‌سازی دقیق محلی به همراه گزارش تفکیکی پلاک و سوژه‌ها"
     ),
     GEMINI_DEEP_RESTORE(
-        titleFa = "بازسازی عمیق تصویری جمنای",
-        code = "NANO-RESTORE",
-        subtitleFa = "بازسازی AI برای بدترین تصاویر تار (نیازمند دسترسی تصویر)"
+        titleFa = "بازسازی عمیق تصاویر بسیار تار",
+        code = "بازسازی عمیق",
+        subtitleFa = "ترمیم ساختار چهره و جزئیات از دست‌رفته در تصاویر به‌شدت مخدوش"
     ),
     OFFLINE_DSP_ONLY(
         titleFa = "پردازش آفلاین سریع",
-        code = "LOCAL-DSP",
-        subtitleFa = "بدون نیاز به اینترنت (بهینه برای ویدیو و حریم خصوصی)"
+        code = "آفلاین",
+        subtitleFa = "اجرای کاملاً محلی بدون نیاز به اینترنت و مناسب فیلم‌های حجیم"
     )
 }
 
@@ -137,7 +137,7 @@ data class DetectedFaceCrop(
     val confidence: Float,
     val cropBitmap: Bitmap,
     val frameIndex: Int = 0,
-    val label: String = "FACE"
+    val label: String = "نفر"
 )
 
 data class DetectedPlateCrop(

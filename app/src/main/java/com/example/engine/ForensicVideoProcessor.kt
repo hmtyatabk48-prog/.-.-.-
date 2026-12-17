@@ -160,8 +160,8 @@ object ForensicVideoProcessor {
 
         onProgress(
             ProcessingProgress(
-                stageTitleFa = "آماده‌سازی خط لوله فریم‌به‌فریم (${encW}×${encH})...",
-                stageCode = "INIT-CODEC",
+                stageTitleFa = "آماده‌سازی پردازش فریم‌به‌فریم (${encW}×${encH})...",
+                stageCode = "آماده‌سازی",
                 currentFrame = 0,
                 totalFrames = meta.estimatedTotalFrames,
                 progressFraction = 0.02f,
@@ -399,7 +399,7 @@ object ForensicVideoProcessor {
                         onProgress(
                             ProcessingProgress(
                                 stageTitleFa = "بازسازی فریم‌به‌فریم (${framesProcessed} از $totalEst)",
-                                stageCode = "FRAME-RESTORE",
+                                stageCode = "بازسازی فریم",
                                 currentFrame = framesProcessed,
                                 totalFrames = totalEst,
                                 progressFraction = frac,
@@ -423,8 +423,8 @@ object ForensicVideoProcessor {
             if (muxerStarted && audioTrackIndex != -1 && muxerAudioTrack != -1) {
                 onProgress(
                     ProcessingProgress(
-                        stageTitleFa = "همگام‌سازی صوت و بسته‌بندی نهایی MP4...",
-                        stageCode = "MUX-FINAL",
+                        stageTitleFa = "همگام‌سازی صوت و ذخیره‌سازی نهایی فیلم...",
+                        stageCode = "بسته‌بندی نهایی",
                         currentFrame = framesProcessed,
                         totalFrames = framesProcessed,
                         progressFraction = 0.98f,
@@ -594,7 +594,7 @@ object ForensicVideoProcessor {
                     onProgress(
                         ProcessingProgress(
                             stageTitleFa = "بازسازی فریم‌به‌فریم (${frames} از $totalEst)",
-                            stageCode = "FRAME-RESTORE",
+                            stageCode = "بازسازی فریم",
                             currentFrame = frames,
                             totalFrames = totalEst,
                             progressFraction = (frames.toFloat() / totalEst).coerceIn(0.05f, 0.96f),
