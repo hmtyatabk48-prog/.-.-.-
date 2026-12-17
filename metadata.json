@@ -1,0 +1,6 @@
+{
+  "name": "Sentinel Optics",
+  "description": "Tactical forensic image and video enhancement workstation with DVR deblurring, multi-frame fusion, face extraction, and license plate recognition.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
