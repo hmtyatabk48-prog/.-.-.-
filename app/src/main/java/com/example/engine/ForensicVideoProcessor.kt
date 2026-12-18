@@ -243,16 +243,21 @@ object ForensicVideoProcessor {
             var emaFrameMs = 0f
 
             fun drainEncoder(endOfStream: Boolean) {
-                if (endOfStream) {
-                    val inIdx = encoder!!.dequeueInputBuffer(10_000)
-                    if (inIdx >= 0) {
-                        encoder!!.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                    }
-                }
+                var eosSent = !endOfStream
+                var tryAgainCount = 0
                 while (true) {
+                    if (!eosSent) {
+                        val inIdx = encoder!!.dequeueInputBuffer(10_000)
+                        if (inIdx >= 0) {
+                            encoder!!.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            eosSent = true
+                        }
+                    }
                     val outIdx = encoder!!.dequeueOutputBuffer(encInfo, if (endOfStream) 10_000 else 0)
                     if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
                         if (!endOfStream) break
+                        tryAgainCount++
+                        if (eosSent && tryAgainCount > 45) break
                     } else if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         if (!muxerStarted) {
                             muxerVideoTrack = muxer!!.addTrack(encoder!!.outputFormat)
@@ -265,6 +270,7 @@ object ForensicVideoProcessor {
                             muxerStarted = true
                         }
                     } else if (outIdx >= 0) {
+                        tryAgainCount = 0
                         val encodedData = encoder!!.getOutputBuffer(outIdx)
                         if (encodedData != null && (encInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && encInfo.size > 0 && muxerStarted) {
                             encodedData.position(encInfo.offset)
@@ -335,7 +341,7 @@ object ForensicVideoProcessor {
                         // Guarantee exact encoder dimensions
                         val encBitmap = if (enhancedFrame.width != encW || enhancedFrame.height != encH) {
                             Bitmap.createScaledBitmap(enhancedFrame, encW, encH, true).also {
-                                if (firstEnhBmp != null) enhancedFrame.recycle()
+                                enhancedFrame.recycle()
                             }
                         } else {
                             enhancedFrame
@@ -360,19 +366,21 @@ object ForensicVideoProcessor {
                             }
                         }
 
-                        // Feed enhanced frame into H.264 encoder
-                        val encInIdx = encoder.dequeueInputBuffer(20_000)
+                        // Drain any ready encoded packets before requesting input buffer
+                        drainEncoder(false)
+                        val encInIdx = encoder.dequeueInputBuffer(30_000)
                         if (encInIdx >= 0) {
+                            val safePtsUs = max(0L, ptsUs)
                             val encImg = runCatching { encoder.getInputImage(encInIdx) }.getOrNull()
                             if (encImg != null) {
                                 writeBitmapToYuvImage(encBitmap, encImg)
                                 encImg.close()
                                 val approxSize = encW * encH * 3 / 2
-                                encoder.queueInputBuffer(encInIdx, 0, approxSize, ptsUs, 0)
+                                encoder.queueInputBuffer(encInIdx, 0, approxSize, safePtsUs, 0)
                             } else {
                                 val buf = encoder.getInputBuffer(encInIdx)!!
                                 val bytesWritten = writeBitmapToYuvBuffer(encBitmap, buf, colorFormat)
-                                encoder.queueInputBuffer(encInIdx, 0, bytesWritten, ptsUs, 0)
+                                encoder.queueInputBuffer(encInIdx, 0, bytesWritten, safePtsUs, 0)
                             }
                             drainEncoder(false)
                         }
@@ -443,7 +451,7 @@ object ForensicVideoProcessor {
                     if (size < 0) break
                     audioInfo.offset = 0
                     audioInfo.size = size
-                    audioInfo.presentationTimeUs = extractor.sampleTime
+                    audioInfo.presentationTimeUs = max(0L, extractor.sampleTime)
                     audioInfo.flags = if ((extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
                         MediaCodec.BUFFER_FLAG_KEY_FRAME
                     } else 0
@@ -460,6 +468,7 @@ object ForensicVideoProcessor {
 
         // Fallback if MediaCodec decoder yielded 0 frames (some exotic DVR containers)
         if (framesProcessed == 0) {
+            runCatching { outputFile.delete() }
             return enhanceViaRetrieverFallback(
                 context = context,
                 sourceUri = sourceUri,
