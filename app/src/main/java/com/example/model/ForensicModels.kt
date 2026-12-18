@@ -26,85 +26,85 @@ enum class DvrPreset(
     val defaultParams: ProcessingParameters
 ) {
     BALANCED(
-        code = "متعادل",
-        titleFa = "شفاف‌سازی استاندارد",
-        descriptionFa = "رفع تاری عمومی، افزایش وضوح و بازیابی جزئیات",
+        code = "طبیعی",
+        titleFa = "بازسازی واقعی و طبیعی",
+        descriptionFa = "رفع تاری و افزایش شفافیت بدون تغییر رنگ و بدون اثر فیلتر",
         defaultParams = ProcessingParameters(
-            sharpness = 0.72f,
-            denoise = 0.45f,
-            contrastBoost = 0.50f,
-            gammaLift = 0.15f,
+            sharpness = 0.38f,
+            denoise = 0.30f,
+            contrastBoost = 0.10f,
+            gammaLift = 0.0f,
             deinterlace = false,
-            glareSuppress = 0.25f,
-            temporalBlend = 0.35f
+            glareSuppress = 0.0f,
+            temporalBlend = 0.25f
         )
     ),
     DVR_DEINTERLACE(
         code = "مداربسته",
-        titleFa = "حالت تخصصی دوربین مداربسته",
-        descriptionFa = "حذف خطوط شانه‌ای آنالوگ، آثار فشرده‌سازی و نویز دوربین",
+        titleFa = "حالت دوربین مداربسته",
+        descriptionFa = "پاکسازی نویز فشرده‌سازی و خطوط شانه‌ای با حفظ رنگ واقعی",
         defaultParams = ProcessingParameters(
-            sharpness = 0.80f,
-            denoise = 0.68f,
-            contrastBoost = 0.62f,
-            gammaLift = 0.25f,
+            sharpness = 0.42f,
+            denoise = 0.48f,
+            contrastBoost = 0.14f,
+            gammaLift = 0.08f,
             deinterlace = true,
-            glareSuppress = 0.30f,
-            temporalBlend = 0.50f
+            glareSuppress = 0.08f,
+            temporalBlend = 0.35f
         )
     ),
     NIGHT_IR(
         code = "دید شب",
-        titleFa = "دید در شب و نور کم",
-        descriptionFa = "روشن‌سازی سایه‌های تاریک بدون سفیدشدگی و کاهش برفک",
+        titleFa = "نورپردازی دید در شب",
+        descriptionFa = "روشن‌سازی ملایم سایه‌های تاریک بدون سفیدشدگی و کاهش برفک شب",
         defaultParams = ProcessingParameters(
-            sharpness = 0.65f,
-            denoise = 0.78f,
-            contrastBoost = 0.70f,
-            gammaLift = 0.65f,
-            deinterlace = true,
-            glareSuppress = 0.40f,
-            temporalBlend = 0.55f
+            sharpness = 0.36f,
+            denoise = 0.62f,
+            contrastBoost = 0.18f,
+            gammaLift = 0.42f,
+            deinterlace = false,
+            glareSuppress = 0.22f,
+            temporalBlend = 0.40f
         )
     ),
     MOTION_DEBLUR(
         code = "ضدحرکت",
         titleFa = "رفع تاری حرکتی",
-        descriptionFa = "تیزسازی لبه‌ها برای خودروها و سوژه‌های در حال حرکت",
+        descriptionFa = "ترمیم لبه‌های کشیده‌شده خودروها و افراد در حال حرکت",
         defaultParams = ProcessingParameters(
-            sharpness = 0.95f,
-            denoise = 0.35f,
-            contrastBoost = 0.58f,
-            gammaLift = 0.15f,
-            deinterlace = true,
-            glareSuppress = 0.20f,
-            temporalBlend = 0.20f
+            sharpness = 0.58f,
+            denoise = 0.22f,
+            contrastBoost = 0.12f,
+            gammaLift = 0.0f,
+            deinterlace = false,
+            glareSuppress = 0.0f,
+            temporalBlend = 0.15f
         )
     ),
     PLATE_GLARE(
         code = "پلاک‌خوان",
         titleFa = "شکار پلاک و مهار نور",
-        descriptionFa = "کاهش خیرگی نور چراغ خودرو و استخراج حداکثری حروف پلاک",
+        descriptionFa = "کاهش خیرگی نور چراغ خودرو و وضوح بیشتر حروف و ارقام پلاک",
         defaultParams = ProcessingParameters(
-            sharpness = 0.92f,
-            denoise = 0.42f,
-            contrastBoost = 0.75f,
-            gammaLift = 0.10f,
-            deinterlace = true,
-            glareSuppress = 0.82f,
-            temporalBlend = 0.35f
+            sharpness = 0.56f,
+            denoise = 0.28f,
+            contrastBoost = 0.22f,
+            gammaLift = 0.05f,
+            deinterlace = false,
+            glareSuppress = 0.52f,
+            temporalBlend = 0.25f
         )
     )
 }
 
 data class ProcessingParameters(
-    val sharpness: Float = 0.72f,
-    val denoise: Float = 0.45f,
-    val contrastBoost: Float = 0.50f,
-    val gammaLift: Float = 0.15f,
+    val sharpness: Float = 0.38f,
+    val denoise: Float = 0.30f,
+    val contrastBoost: Float = 0.10f,
+    val gammaLift: Float = 0.0f,
     val deinterlace: Boolean = false,
-    val glareSuppress: Float = 0.25f,
-    val temporalBlend: Float = 0.35f
+    val glareSuppress: Float = 0.0f,
+    val temporalBlend: Float = 0.25f
 )
 
 enum class MediaInputMode(val titleFa: String, val code: String) {
@@ -114,20 +114,20 @@ enum class MediaInputMode(val titleFa: String, val code: String) {
 }
 
 enum class AiEnhancementMode(val titleFa: String, val code: String, val subtitleFa: String) {
-    LOCAL_PLUS_GEMINI_INTEL(
-        titleFa = "پردازش اپتیکی + تحلیل صحنه",
-        code = "ترکیبی",
-        subtitleFa = "شفاف‌سازی دقیق محلی به همراه گزارش تفکیکی پلاک و سوژه‌ها"
-    ),
     GEMINI_DEEP_RESTORE(
-        titleFa = "بازسازی عمیق تصاویر بسیار تار",
-        code = "بازسازی عمیق",
-        subtitleFa = "ترمیم ساختار چهره و جزئیات از دست‌رفته در تصاویر به‌شدت مخدوش"
+        titleFa = "بازسازی واقعی و عمیق (پیشنهادی)",
+        code = "بازسازی اصلی",
+        subtitleFa = "رفع واقعی تاری، ترمیم چهره و خواناکردن پلاک بدون فیلتر"
+    ),
+    LOCAL_PLUS_GEMINI_INTEL(
+        titleFa = "پاکسازی سریع + تحلیل صحنه",
+        code = "ترکیبی",
+        subtitleFa = "کاهش نویز و شفاف‌سازی طبیعی به همراه گزارش چهره و پلاک"
     ),
     OFFLINE_DSP_ONLY(
-        titleFa = "پردازش آفلاین سریع",
+        titleFa = "پاکسازی آفلاین سریع",
         code = "آفلاین",
-        subtitleFa = "اجرای کاملاً محلی بدون نیاز به اینترنت و مناسب فیلم‌های حجیم"
+        subtitleFa = "اجرای کاملاً محلی بدون اینترنت؛ مناسب فیلم‌های طولانی"
     )
 }
 

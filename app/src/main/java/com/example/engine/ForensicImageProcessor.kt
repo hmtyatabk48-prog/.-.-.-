@@ -395,7 +395,7 @@ object ForensicImageProcessor {
     }
 
     /**
-     * Specialized high-clarity crop sharpener for extracted faces and license plates.
+     * Specialized clean, ringing-free crop sharpener for extracted faces and license plates.
      */
     fun sharpenTargetCrop(crop: Bitmap): Bitmap {
         val w = crop.width
@@ -403,8 +403,8 @@ object ForensicImageProcessor {
         if (w < 8 || h < 8) return crop
         val px = IntArray(w * h)
         crop.getPixels(px, 0, w, 0, 0, w, h)
-        applyToneRecovery(px, contrastBoost = 0.65f, gammaLift = 0.12f, glareSuppress = 0.45f)
-        val sharpened = applyMultiScaleSharpen(px, w, h, strength = 0.85f)
+        applyToneRecovery(px, contrastBoost = 0.18f, gammaLift = 0.04f, glareSuppress = 0.15f)
+        val sharpened = applyMultiScaleSharpen(px, w, h, strength = 0.45f)
         return Bitmap.createBitmap(sharpened, w, h, Bitmap.Config.ARGB_8888)
     }
 
@@ -418,15 +418,25 @@ object ForensicImageProcessor {
                 val c = src[row + x]
                 val u = src[prev + x]
                 val d = src[next + x]
-                val cl = (((c ushr 16) and 0xFF) + ((c ushr 8) and 0xFF) + (c and 0xFF)) / 3
-                val ul = (((u ushr 16) and 0xFF) + ((u ushr 8) and 0xFF) + (u and 0xFF)) / 3
-                val dl = (((d ushr 16) and 0xFF) + ((d ushr 8) and 0xFF) + (d and 0xFF)) / 3
+                val cl = (((c ushr 16) and 0xFF) * 77 + ((c ushr 8) and 0xFF) * 150 + (c and 0xFF) * 29) ushr 8
+                val ul = (((u ushr 16) and 0xFF) * 77 + ((u ushr 8) and 0xFF) * 150 + (u and 0xFF) * 29) ushr 8
+                val dl = (((d ushr 16) and 0xFF) * 77 + ((d ushr 8) and 0xFF) * 150 + (d and 0xFF) * 29) ushr 8
+                val isVerticalExtremum = (cl > ul && cl > dl) || (cl < ul && cl < dl)
                 val avgUd = (ul + dl) / 2
-                // Comb artifact check: center row deviates strongly from vertical neighbors while neighbors agree
-                if (abs(cl - avgUd) > 16 && abs(ul - dl) < 24) {
-                    val r = (((u ushr 16) and 0xFF) + ((d ushr 16) and 0xFF) + ((c ushr 16) and 0xFF)) / 3
-                    val g = (((u ushr 8) and 0xFF) + ((d ushr 8) and 0xFF) + ((c ushr 8) and 0xFF)) / 3
-                    val b = ((u and 0xFF) + (d and 0xFF) + (c and 0xFF)) / 3
+                // True interlacing comb check: strong vertical extremum while surrounding fields agree
+                if (isVerticalExtremum && abs(cl - avgUd) > 26 && abs(ul - dl) < 16) {
+                    val ur = (u ushr 16) and 0xFF
+                    val ug = (u ushr 8) and 0xFF
+                    val ub = u and 0xFF
+                    val dr = (d ushr 16) and 0xFF
+                    val dg = (d ushr 8) and 0xFF
+                    val db = d and 0xFF
+                    val cr = (c ushr 16) and 0xFF
+                    val cg = (c ushr 8) and 0xFF
+                    val cb = c and 0xFF
+                    val r = ((ur + dr) * 0.25f + cr * 0.5f).roundToInt().coerceIn(0, 255)
+                    val g = ((ug + dg) * 0.25f + cg * 0.5f).roundToInt().coerceIn(0, 255)
+                    val b = ((ub + db) * 0.25f + cb * 0.5f).roundToInt().coerceIn(0, 255)
                     out[row + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
                 }
             }
@@ -436,10 +446,10 @@ object ForensicImageProcessor {
 
     private fun applyEdgePreservingDenoise(src: IntArray, w: Int, h: Int, strength: Float): IntArray {
         val out = src.copyOf()
-        val sigmaColor = 14f + strength * 34f
+        val sigmaColor = 10f + strength * 22f
         val invTwoSigmaSq = 1f / (2f * sigmaColor * sigmaColor)
-        // Precompute LUT for fast exp(-diffSq / 2sigma^2)
         val lut = FloatArray(768) { d -> exp(-(d * d) * invTwoSigmaSq) }
+        val neighborWeightScale = (strength * 0.72f).coerceIn(0f, 0.72f)
 
         for (y in 1 until h - 1) {
             val row = y * w
@@ -449,10 +459,10 @@ object ForensicImageProcessor {
                 val cg = (c ushr 8) and 0xFF
                 val cb = c and 0xFF
 
-                var sumR = cr * 1.5f
-                var sumG = cg * 1.5f
-                var sumB = cb * 1.5f
-                var wSum = 1.5f
+                var sumR = cr * 2.2f
+                var sumG = cg * 2.2f
+                var sumB = cb * 2.2f
+                var wSum = 2.2f
 
                 for (dy in -1..1) {
                     val nRow = (y + dy) * w
@@ -463,7 +473,7 @@ object ForensicImageProcessor {
                         val ng = (nc ushr 8) and 0xFF
                         val nb = nc and 0xFF
                         val diff = (abs(cr - nr) + abs(cg - ng) + abs(cb - nb)).coerceAtMost(767)
-                        val weight = lut[diff] * strength
+                        val weight = lut[diff] * neighborWeightScale
                         sumR += nr * weight
                         sumG += ng * weight
                         sumB += nb * weight
@@ -479,13 +489,18 @@ object ForensicImageProcessor {
         return out
     }
 
+    /**
+     * Luminance-only tone recovery that scales RGB proportionally so original white balance
+     * and natural colors never shift or look like an artificial filter.
+     */
     private fun applyToneRecovery(
         pixels: IntArray,
         contrastBoost: Float,
         gammaLift: Float,
         glareSuppress: Float
     ) {
-        // Compute luminance histogram (sampled every 4th pixel for speed)
+        if (contrastBoost <= 0.02f && gammaLift <= 0.01f && glareSuppress <= 0.02f) return
+
         val hist = IntArray(256)
         var samples = 0
         var i = 0
@@ -501,9 +516,8 @@ object ForensicImageProcessor {
         }
         if (samples == 0) return
 
-        // Find 2% black point and 98.5% white point for auto-contrast stretch
-        val lowTarget = (samples * 0.02f).toInt()
-        val highTarget = (samples * 0.985f).toInt()
+        val lowTarget = (samples * 0.015f).toInt()
+        val highTarget = (samples * 0.99f).toInt()
         var cum = 0
         var minLum = 0
         var maxLum = 255
@@ -523,50 +537,66 @@ object ForensicImageProcessor {
             }
         }
 
-        val effectiveMin = (minLum * contrastBoost * 0.85f).roundToInt().coerceIn(0, 90)
-        val effectiveMax = (255 - ((255 - maxLum) * contrastBoost * 0.85f)).roundToInt().coerceIn(160, 255)
-        val span = max(16, effectiveMax - effectiveMin).toFloat()
+        val effectiveMin = (minLum * contrastBoost * 0.35f).roundToInt().coerceIn(0, 32)
+        val effectiveMax = (255 - ((255 - maxLum) * contrastBoost * 0.35f)).roundToInt().coerceIn(220, 255)
+        val span = max(64, effectiveMax - effectiveMin).toFloat()
 
-        // Precompute 256-entry Tone LUT combining contrast stretch + shadow gamma lift + S-curve + glare knee
-        val gammaExp = 1f / (1f + gammaLift * 0.85f)
-        val sStrength = contrastBoost * 0.35f
-        val lut = IntArray(256) { v ->
+        val gammaExp = 1f / (1f + gammaLift * 0.55f)
+        val sStrength = (contrastBoost * 0.14f).coerceIn(0f, 0.16f)
+        val lumLut = FloatArray(256) { v ->
             var norm = ((v - effectiveMin) / span).coerceIn(0f, 1f)
-            // Gamma lift for night shadows
             if (gammaLift > 0.01f) {
                 norm = norm.pow(gammaExp)
             }
-            // Subtle S-curve micro-contrast
             if (sStrength > 0.01f) {
                 val sCurve = norm * norm * (3f - 2f * norm)
                 norm = norm * (1f - sStrength) + sCurve * sStrength
             }
-            // Highlight / Headlight glare knee compression
-            if (glareSuppress > 0.05f && norm > 0.68f) {
-                val excess = (norm - 0.68f) / 0.32f
-                val compressed = 0.68f + (excess / (1f + excess * glareSuppress * 1.6f)) * 0.32f
-                norm = compressed
+            if (glareSuppress > 0.02f && norm > 0.78f) {
+                val excess = (norm - 0.78f) / 0.22f
+                norm = 0.78f + (excess / (1f + excess * glareSuppress * 0.9f)) * 0.22f
             }
-            (norm * 255f).roundToInt().coerceIn(0, 255)
+            (norm * 255f).coerceIn(0f, 255f)
         }
 
         for (idx in pixels.indices) {
             val c = pixels[idx]
-            val r = lut[(c ushr 16) and 0xFF]
-            val g = lut[(c ushr 8) and 0xFF]
-            val b = lut[c and 0xFF]
-            pixels[idx] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            val oldY = ((r * 77 + g * 150 + b * 29) ushr 8).coerceIn(0, 255)
+            val newY = lumLut[oldY]
+            if (oldY == 0) {
+                val lift = (newY * 0.5f).roundToInt().coerceIn(0, 255)
+                pixels[idx] = (0xFF shl 24) or (lift shl 16) or (lift shl 8) or lift
+            } else {
+                // Blend between gentle proportional ratio and exact delta to prevent extreme color spikes in darks
+                val ratio = (newY / oldY.toFloat()).coerceIn(0.65f, 1.45f)
+                val nr = (r * ratio).roundToInt().coerceIn(0, 255)
+                val ng = (g * ratio).roundToInt().coerceIn(0, 255)
+                val nb = (b * ratio).roundToInt().coerceIn(0, 255)
+                pixels[idx] = (0xFF shl 24) or (nr shl 16) or (ng shl 8) or nb
+            }
         }
     }
 
     /**
-     * Multi-scale Unsharp Mask with overshoot clamping to sharpen edges & plates
-     * without introducing ringing halos.
+     * Luminance-only, overshoot-clamped unsharp mask that enhances genuine structural detail
+     * without introducing color fringes, grainy noise, or white/dark ringing halos.
      */
     private fun applyMultiScaleSharpen(src: IntArray, w: Int, h: Int, strength: Float): IntArray {
         val out = src.copyOf()
-        val amountFine = 0.45f + strength * 1.45f
-        val amountMed = strength * 0.55f
+        val total = w * h
+        val lum = IntArray(total) { i ->
+            val c = src[i]
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            (r * 77 + g * 150 + b * 29) ushr 8
+        }
+
+        val amountFine = (strength * 0.72f).coerceIn(0f, 0.90f)
+        val amountMed = (strength * 0.22f).coerceIn(0f, 0.28f)
 
         for (y in 2 until h - 2) {
             val row = y * w
@@ -576,45 +606,57 @@ object ForensicImageProcessor {
             val rP2 = (y + 2) * w
 
             for (x in 2 until w - 2) {
+                val cy = lum[row + x]
+
+                // 3x3 Gaussian-weighted luminance blur + local min/max for halo clamping
+                val nU = lum[rM1 + x]
+                val nD = lum[rP1 + x]
+                val nL = lum[row + x - 1]
+                val nR = lum[row + x + 1]
+                val nUL = lum[rM1 + x - 1]
+                val nUR = lum[rM1 + x + 1]
+                val nDL = lum[rP1 + x - 1]
+                val nDR = lum[rP1 + x + 1]
+
+                val blurFine = (cy * 4 + (nU + nD + nL + nR) * 2 + nUL + nUR + nDL + nDR) / 16f
+                val detailFine = cy - blurFine
+
+                val absFine = abs(detailFine)
+                if (absFine < 2.2f) continue
+
+                val fineGate = ((absFine - 2.2f) / 4.5f).coerceIn(0f, 1f)
+
+                val mU = lum[rM2 + x]
+                val mD = lum[rP2 + x]
+                val mL = lum[row + x - 2]
+                val mR = lum[row + x + 2]
+                val blurMed = (blurFine * 4f + mU + mD + mL + mR) / 8f
+                val detailMed = cy - blurMed
+                val medContribution = if (abs(detailMed) > 5f) detailMed * amountMed * fineGate else 0f
+
+                // Strict local min/max clamp prevents glowing halo rings around edges & plates
+                var localMin = cy
+                var localMax = cy
+                if (nU < localMin) localMin = nU else if (nU > localMax) localMax = nU
+                if (nD < localMin) localMin = nD else if (nD > localMax) localMax = nD
+                if (nL < localMin) localMin = nL else if (nL > localMax) localMax = nL
+                if (nR < localMin) localMin = nR else if (nR > localMax) localMax = nR
+                if (nUL < localMin) localMin = nUL else if (nUL > localMax) localMax = nUL
+                if (nUR < localMin) localMin = nUR else if (nUR > localMax) localMax = nUR
+                if (nDL < localMin) localMin = nDL else if (nDL > localMax) localMax = nDL
+                if (nDR < localMin) localMin = nDR else if (nDR > localMax) localMax = nDR
+
+                val rawTargetY = cy + detailFine * amountFine * fineGate + medContribution
+                val clampedTargetY = rawTargetY.coerceIn(
+                    (localMin - 3f).coerceAtLeast(0f),
+                    (localMax + 3f).coerceAtMost(255f)
+                )
+                val deltaY = clampedTargetY - cy
+
                 val c = src[row + x]
-                val cr = (c ushr 16) and 0xFF
-                val cg = (c ushr 8) and 0xFF
-                val cb = c and 0xFF
-
-                // 3x3 cross/box blur for fine detail
-                val n1 = src[rM1 + x]
-                val n2 = src[rP1 + x]
-                val n3 = src[row + x - 1]
-                val n4 = src[row + x + 1]
-
-                val blurFineR = (((n1 ushr 16) and 0xFF) + ((n2 ushr 16) and 0xFF) + ((n3 ushr 16) and 0xFF) + ((n4 ushr 16) and 0xFF)) * 0.25f
-                val blurFineG = (((n1 ushr 8) and 0xFF) + ((n2 ushr 8) and 0xFF) + ((n3 ushr 8) and 0xFF) + ((n4 ushr 8) and 0xFF)) * 0.25f
-                val blurFineB = ((n1 and 0xFF) + (n2 and 0xFF) + (n3 and 0xFF) + (n4 and 0xFF)) * 0.25f
-
-                // 5x5 diamond blur for medium edge deblur
-                val m1 = src[rM2 + x]
-                val m2 = src[rP2 + x]
-                val m3 = src[row + x - 2]
-                val m4 = src[row + x + 2]
-                val blurMedR = (((m1 ushr 16) and 0xFF) + ((m2 ushr 16) and 0xFF) + ((m3 ushr 16) and 0xFF) + ((m4 ushr 16) and 0xFF) + blurFineR * 4f) * 0.125f
-                val blurMedG = (((m1 ushr 8) and 0xFF) + ((m2 ushr 8) and 0xFF) + ((m3 ushr 8) and 0xFF) + ((m4 ushr 8) and 0xFF) + blurFineG * 4f) * 0.125f
-                val blurMedB = ((m1 and 0xFF) + (m2 and 0xFF) + (m3 and 0xFF) + (m4 and 0xFF) + blurFineB * 4f) * 0.125f
-
-                val detailFineR = cr - blurFineR
-                val detailFineG = cg - blurFineG
-                val detailFineB = cb - blurFineB
-
-                val detailMedR = cr - blurMedR
-                val detailMedG = cg - blurMedG
-                val detailMedB = cb - blurMedB
-
-                // Soft noise gate: ignore micro-ripple < 3 levels so flat skies don't get grainy
-                val gate = if (abs(detailFineR) + abs(detailFineG) + abs(detailFineB) < 8f) 0.25f else 1f
-
-                val nr = (cr + (detailFineR * amountFine + detailMedR * amountMed) * gate).roundToInt().coerceIn(0, 255)
-                val ng = (cg + (detailFineG * amountFine + detailMedG * amountMed) * gate).roundToInt().coerceIn(0, 255)
-                val nb = (cb + (detailFineB * amountFine + detailMedB * amountMed) * gate).roundToInt().coerceIn(0, 255)
-
+                val nr = (((c ushr 16) and 0xFF) + deltaY).roundToInt().coerceIn(0, 255)
+                val ng = (((c ushr 8) and 0xFF) + deltaY).roundToInt().coerceIn(0, 255)
+                val nb = ((c and 0xFF) + deltaY).roundToInt().coerceIn(0, 255)
                 out[row + x] = (0xFF shl 24) or (nr shl 16) or (ng shl 8) or nb
             }
         }

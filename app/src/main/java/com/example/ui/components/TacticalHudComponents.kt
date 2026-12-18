@@ -12,20 +12,21 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,8 +34,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,11 +47,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -60,7 +63,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -68,7 +71,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -438,51 +440,100 @@ fun TelemetryMetricBox(
 }
 
 @Composable
-fun BeforeAfterComparisonViewer(
+fun CleanForensicOutputViewer(
     originalBitmap: Bitmap?,
     enhancedBitmap: Bitmap,
     faces: List<DetectedFaceCrop>,
     plates: List<DetectedPlateCrop>,
     showTargetBoxes: Boolean,
+    showOriginal: Boolean,
     modifier: Modifier = Modifier
 ) {
-    var splitFraction by remember { mutableFloatStateOf(0.55f) }
     val faceColor = MaterialTheme.colorScheme.primary
     val plateColor = MaterialTheme.colorScheme.tertiary
+    val displayedBitmap = if (showOriginal && originalBitmap != null) originalBitmap else enhancedBitmap
     val aspect = (enhancedBitmap.width.toFloat() / enhancedBitmap.height.coerceAtLeast(1))
-        .coerceIn(0.65f, 2.2f)
+        .coerceIn(0.60f, 2.2f)
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        BoxWithConstraints(
+    var scale by remember(enhancedBitmap) { mutableFloatStateOf(1f) }
+    var offset by remember(enhancedBitmap) { mutableStateOf(Offset.Zero) }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(aspect)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                .pointerInput(originalBitmap) {
-                    if (originalBitmap != null) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            splitFraction = (change.position.x / size.width).coerceIn(0.05f, 0.95f)
+                .clipToBounds()
+                .pointerInput(enhancedBitmap) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            if (scale > 1.2f) {
+                                scale = 1f
+                                offset = Offset.Zero
+                            } else {
+                                scale = 2.8f
+                            }
                         }
+                    )
+                }
+                .pointerInput(enhancedBitmap) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val event = awaitPointerEvent()
+                            val activePointers = event.changes.count { it.pressed }
+                            if (activePointers >= 2 || scale > 1.02f) {
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+                                val newScale = (scale * zoomChange).coerceIn(1f, 6f)
+                                if (newScale != scale || (newScale > 1.02f && panChange != Offset.Zero)) {
+                                    val maxX = (size.width * (newScale - 1f)) / 2f
+                                    val maxY = (size.height * (newScale - 1f)) / 2f
+                                    val nextOffset = if (newScale <= 1.01f) {
+                                        Offset.Zero
+                                    } else {
+                                        Offset(
+                                            x = (offset.x + panChange.x).coerceIn(-maxX, maxX),
+                                            y = (offset.y + panChange.y).coerceIn(-maxY, maxY)
+                                        )
+                                    }
+                                    scale = newScale
+                                    offset = nextOffset
+                                    if (activePointers >= 2 || scale > 1.02f) {
+                                        event.changes.forEach { if (it.pressed) it.consume() }
+                                    }
+                                }
+                            }
+                        } while (event.changes.any { it.pressed })
                     }
                 }
         ) {
-            val totalWidthPx = constraints.maxWidth.toFloat()
-            val dividerX = totalWidthPx * splitFraction
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    }
+            ) {
+                Image(
+                    bitmap = displayedBitmap.asImageBitmap(),
+                    contentDescription = if (showOriginal) "تصویر خام قبل از بازسازی" else "خروجی کامل و شفاف‌شده",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
 
-            Image(
-                bitmap = enhancedBitmap.asImageBitmap(),
-                contentDescription = "تصویر شفاف‌سازی‌شده نهایی",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit
-            )
-
-            if (originalBitmap != null) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    clipRect(left = 0f, top = 0f, right = size.width * splitFraction, bottom = size.height) {
-                        val imgRatio = originalBitmap.width.toFloat() / originalBitmap.height.coerceAtLeast(1)
+                if (!showOriginal && showTargetBoxes && (faces.isNotEmpty() || plates.isNotEmpty())) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val imgRatio = enhancedBitmap.width.toFloat() / enhancedBitmap.height.coerceAtLeast(1)
                         val boxRatio = size.width / size.height
                         val drawW: Float
                         val drawH: Float
@@ -495,91 +546,76 @@ fun BeforeAfterComparisonViewer(
                         }
                         val offX = (size.width - drawW) / 2f
                         val offY = (size.height - drawH) / 2f
-                        drawImage(
-                            image = originalBitmap.asImageBitmap(),
-                            dstOffset = IntOffset(offX.roundToInt(), offY.roundToInt()),
-                            dstSize = androidx.compose.ui.unit.IntSize(drawW.roundToInt(), drawH.roundToInt())
-                        )
+
+                        faces.forEach { face ->
+                            val l = offX + face.normalizedBox.left * drawW
+                            val t = offY + face.normalizedBox.top * drawH
+                            val r = offX + face.normalizedBox.right * drawW
+                            val b = offY + face.normalizedBox.bottom * drawH
+                            drawReticleBox(l, t, r, b, faceColor)
+                        }
+                        plates.forEach { plate ->
+                            val l = offX + plate.normalizedBox.left * drawW
+                            val t = offY + plate.normalizedBox.top * drawH
+                            val r = offX + plate.normalizedBox.right * drawW
+                            val b = offY + plate.normalizedBox.bottom * drawH
+                            drawReticleBox(l, t, r, b, plateColor)
+                        }
                     }
                 }
             }
 
-            if (showTargetBoxes && (faces.isNotEmpty() || plates.isNotEmpty())) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val imgRatio = enhancedBitmap.width.toFloat() / enhancedBitmap.height.coerceAtLeast(1)
-                    val boxRatio = size.width / size.height
-                    val drawW: Float
-                    val drawH: Float
-                    if (imgRatio > boxRatio) {
-                        drawW = size.width
-                        drawH = size.width / imgRatio
-                    } else {
-                        drawH = size.height
-                        drawW = size.height * imgRatio
-                    }
-                    val offX = (size.width - drawW) / 2f
-                    val offY = (size.height - drawH) / 2f
-
-                    faces.forEach { face ->
-                        val l = offX + face.normalizedBox.left * drawW
-                        val t = offY + face.normalizedBox.top * drawH
-                        val r = offX + face.normalizedBox.right * drawW
-                        val b = offY + face.normalizedBox.bottom * drawH
-                        drawReticleBox(l, t, r, b, faceColor)
-                    }
-                    plates.forEach { plate ->
-                        val l = offX + plate.normalizedBox.left * drawW
-                        val t = offY + plate.normalizedBox.top * drawH
-                        val r = offX + plate.normalizedBox.right * drawW
-                        val b = offY + plate.normalizedBox.bottom * drawH
-                        drawReticleBox(l, t, r, b, plateColor)
-                    }
-                }
-            }
-
-            if (originalBitmap != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .offset { IntOffset(dividerX.roundToInt() - 1, 0) }
-                        .width(2.dp)
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset { IntOffset((dividerX - 18.dp.toPx()).roundToInt(), 0) }
-                        .size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Compare,
-                            contentDescription = "اسلایدر مقایسه قبل و بعد",
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
+            if (showOriginal && originalBitmap != null) {
                 HudBadge(
-                    text = "تصویر خام",
-                    color = MaterialTheme.colorScheme.error,
+                    text = "تصویر خام اولیه",
+                    color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
                 )
-                HudBadge(
-                    text = "شفاف‌شده",
-                    color = MaterialTheme.colorScheme.primary,
+            }
+
+            if (scale > 1.05f) {
+                Surface(
+                    onClick = {
+                        scale = 1f
+                        offset = Offset.Zero
+                    },
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.BottomEnd)
                         .padding(10.dp)
-                )
+                        .testTag("reset_zoom_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ZoomOutMap,
+                            contentDescription = "بازنشانی بزرگ‌نمایی",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "بازنشانی (${((scale * 10f).roundToInt() / 10f)}×)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
+
+        Text(
+            text = "برای بررسی دقیق چهره‌ها، پلاک‌ها و سوژه‌ها با دو انگشت بزرگ‌نمایی کنید یا دو بار روی تصویر بزنید.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

@@ -55,10 +55,10 @@ data class ForensicUiState(
     val videoMetadata: VideoMetadataInfo? = null,
     val videoPreviewFrame: Bitmap? = null,
     val selectedResolution: OutputResolution = OutputResolution.R1080P,
-    val selectedPreset: DvrPreset = DvrPreset.DVR_DEINTERLACE,
-    val parameters: ProcessingParameters = DvrPreset.DVR_DEINTERLACE.defaultParams,
-    val aiMode: AiEnhancementMode = AiEnhancementMode.LOCAL_PLUS_GEMINI_INTEL,
-    val showTargetBoxes: Boolean = true,
+    val selectedPreset: DvrPreset = DvrPreset.BALANCED,
+    val parameters: ProcessingParameters = DvrPreset.BALANCED.defaultParams,
+    val aiMode: AiEnhancementMode = AiEnhancementMode.GEMINI_DEEP_RESTORE,
+    val showTargetBoxes: Boolean = false,
     val preEstimatedMs: Long = 0L,
     val pipelineState: ForensicPipelineState = ForensicPipelineState.Idle,
     val archiveRecords: List<ForensicCaseRecord> = emptyList(),
@@ -335,37 +335,9 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                 origBmp
             }
 
-            // DSP Forensic Enhance (De-interlace, Denoise, CLAHE Tone, Deblur Sharpen)
-            val (dspEnhanced, _) = withContext(Dispatchers.Default) {
-                ForensicImageProcessor.enhanceBitmap(
-                    source = fusedSource,
-                    resolution = state.selectedResolution,
-                    params = state.parameters
-                ) { stageFrac ->
-                    val elapsed = System.currentTimeMillis() - startMs
-                    _uiState.update { s ->
-                        s.copy(
-                            pipelineState = ForensicPipelineState.Processing(
-                                ProcessingProgress(
-                                    stageTitleFa = "شفاف‌سازی، رفع تاری و ارتقای وضوح (${state.selectedResolution.code})...",
-                                    stageCode = "شفاف‌سازی",
-                                    currentFrame = 1,
-                                    totalFrames = 1,
-                                    progressFraction = 0.35f + stageFrac * 0.35f,
-                                    estimatedRemainingMs = (totalEstMs - elapsed).coerceAtLeast(250L),
-                                    elapsedMs = elapsed
-                                )
-                            )
-                        )
-                    }
-                }
-            }
-            if (fusedSource !== origBmp) fusedSource.recycle()
-
-            // Optional Gemini Deep Visual Restoration (Nano Banana 2.1)
             var deepRestored: Bitmap? = null
             var aiNotice: String? = null
-            var finalBitmap = dspEnhanced
+            var finalBitmap: Bitmap
 
             if (state.aiMode == AiEnhancementMode.GEMINI_DEEP_RESTORE) {
                 val elapsed = System.currentTimeMillis() - startMs
@@ -373,18 +345,23 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                     s.copy(
                         pipelineState = ForensicPipelineState.Processing(
                             ProcessingProgress(
-                                stageTitleFa = "بازسازی عمیق تصویر (ممکن است ۳۰ تا ۶۰ ثانیه زمان ببرد)...",
+                                stageTitleFa = "بازسازی واقعی و بازیابی جزئیات تصویر (ممکن است ۳۰ تا ۶۰ ثانیه زمان ببرد)...",
                                 stageCode = "بازسازی عمیق",
-                                progressFraction = 0.76f,
-                                estimatedRemainingMs = 28_000L,
+                                progressFraction = 0.50f,
+                                estimatedRemainingMs = 30_000L,
                                 elapsedMs = elapsed,
-                                livePreviewBitmap = dspEnhanced
+                                livePreviewBitmap = fusedSource
                             )
                         )
                     )
                 }
-                try {
-                    val restoredRaw = aiRepository.deepRestoreImageWithGemini(dspEnhanced, refBitmaps)
+                val restoredAttempt = try {
+                    val restoredRaw = aiRepository.deepRestoreImageWithGemini(
+                        cleanPrimary = fusedSource,
+                        referenceFrames = refBitmaps,
+                        resolution = state.selectedResolution,
+                        preset = state.selectedPreset
+                    )
                     val (twFinal, thFinal) = ForensicImageProcessor.computeTargetDimensions(
                         restoredRaw.width,
                         restoredRaw.height,
@@ -393,14 +370,78 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                     val scaledRestored = ForensicImageProcessor.progressiveScale(restoredRaw, twFinal, thFinal)
                     if (scaledRestored !== restoredRaw) restoredRaw.recycle()
                     deepRestored = scaledRestored
-                    finalBitmap = scaledRestored
+                    scaledRestored
                 } catch (e: CancellationException) {
+                    if (fusedSource !== origBmp) fusedSource.recycle()
                     throw e
+                } catch (e: TimeoutCancellationException) {
+                    Log.w(TAG, "Deep restore timed out; falling back to clean local DSP", e)
+                    aiNotice = "زمان بازسازی عمیق به پایان رسید؛ خروجی با پردازش محلیِ طبیعی تولید شد. برای نتیجه عمیق‌تر دوباره تلاش کنید."
+                    null
                 } catch (e: Exception) {
-                    Log.w(TAG, "Deep restore failed; keeping local output", e)
-                    aiNotice = "بازسازی عمیق در دسترس نبود؛ خروجی موتور اپتیکی محلی ذخیره شد."
+                    Log.w(TAG, "Deep restore failed; falling back to clean local DSP", e)
+                    val detail = e.localizedMessage?.take(120) ?: "خطای ارتباط با سرور"
+                    aiNotice = "بازسازی عمیق انجام نشد ($detail)؛ خروجی با پردازش محلیِ طبیعی تولید شد."
+                    null
                 }
+
+                if (restoredAttempt != null) {
+                    finalBitmap = restoredAttempt
+                } else {
+                    val (localEnhanced, _) = withContext(Dispatchers.Default) {
+                        ForensicImageProcessor.enhanceBitmap(
+                            source = fusedSource,
+                            resolution = state.selectedResolution,
+                            params = state.parameters
+                        ) { stageFrac ->
+                            val innerElapsed = System.currentTimeMillis() - startMs
+                            _uiState.update { s ->
+                                s.copy(
+                                    pipelineState = ForensicPipelineState.Processing(
+                                        ProcessingProgress(
+                                            stageTitleFa = "شفاف‌سازی طبیعی تصویر (${state.selectedResolution.code})...",
+                                            stageCode = "شفاف‌سازی",
+                                            currentFrame = 1,
+                                            totalFrames = 1,
+                                            progressFraction = 0.65f + stageFrac * 0.18f,
+                                            estimatedRemainingMs = (totalEstMs - innerElapsed).coerceAtLeast(250L),
+                                            elapsedMs = innerElapsed
+                                        )
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    finalBitmap = localEnhanced
+                }
+            } else {
+                val (localEnhanced, _) = withContext(Dispatchers.Default) {
+                    ForensicImageProcessor.enhanceBitmap(
+                        source = fusedSource,
+                        resolution = state.selectedResolution,
+                        params = state.parameters
+                    ) { stageFrac ->
+                        val elapsed = System.currentTimeMillis() - startMs
+                        _uiState.update { s ->
+                            s.copy(
+                                pipelineState = ForensicPipelineState.Processing(
+                                    ProcessingProgress(
+                                        stageTitleFa = "شفاف‌سازی و رفع تاری طبیعی (${state.selectedResolution.code})...",
+                                        stageCode = "شفاف‌سازی",
+                                        currentFrame = 1,
+                                        totalFrames = 1,
+                                        progressFraction = 0.35f + stageFrac * 0.45f,
+                                        estimatedRemainingMs = (totalEstMs - elapsed).coerceAtLeast(250L),
+                                        elapsedMs = elapsed
+                                    )
+                                )
+                            )
+                        }
+                    }
+                }
+                finalBitmap = localEnhanced
             }
+            if (fusedSource !== origBmp) fusedSource.recycle()
 
             // Face & License Plate Extraction
             _uiState.update { s ->
@@ -722,7 +763,7 @@ class ForensicViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             val resEnum = OutputResolution.entries.firstOrNull { it.code == record.resolutionCode } ?: OutputResolution.R1080P
-            val presetEnum = DvrPreset.entries.firstOrNull { it.code == record.presetCode } ?: DvrPreset.DVR_DEINTERLACE
+            val presetEnum = DvrPreset.entries.firstOrNull { it.code == record.presetCode } ?: DvrPreset.BALANCED
 
             val (faces, plates) = if (previewBmp != null) {
                 TargetDetector.detectTargets(previewBmp, 0)

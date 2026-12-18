@@ -88,7 +88,7 @@ import com.example.model.OutputResolution
 import com.example.ui.ForensicPipelineState
 import com.example.ui.ForensicUiState
 import com.example.ui.ForensicViewModel
-import com.example.ui.components.BeforeAfterComparisonViewer
+import com.example.ui.components.CleanForensicOutputViewer
 import com.example.ui.components.ForensicVideoPlayer
 import com.example.ui.components.HudBadge
 import com.example.ui.components.ScanningProgressHud
@@ -458,6 +458,8 @@ private fun CompletedResultViewport(
     onShare: () -> Unit,
     onOpenTargetsTab: () -> Unit
 ) {
+    var showOriginal by remember(result.id) { mutableStateOf(false) }
+
     TacticalPanelCard(accentColor = MaterialTheme.colorScheme.primary) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -465,9 +467,13 @@ private fun CompletedResultViewport(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "نتیجه نهایی شفاف‌سازی",
+                        text = if (result.aiDeepRestoredBitmap != null) {
+                            "نتیجه نهایی بازسازی عمیق"
+                        } else {
+                            "نتیجه نهایی شفاف‌سازی"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
@@ -480,15 +486,34 @@ private fun CompletedResultViewport(
                 }
 
                 if (!result.isVideo) {
-                    IconButton(
-                        onClick = onToggleBoxes,
-                        modifier = Modifier.testTag("toggle_boxes_button")
-                    ) {
-                        Icon(
-                            imageVector = if (showTargetBoxes) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                            contentDescription = "نمایش یا مخفی‌کردن کادر چهره و پلاک",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (result.originalBitmap != null) {
+                            FilterChip(
+                                selected = showOriginal,
+                                onClick = { showOriginal = !showOriginal },
+                                label = {
+                                    Text(
+                                        text = if (showOriginal) "بازگشت به خروجی" else "نمایش خام",
+                                        maxLines = 1
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.tertiary
+                                ),
+                                modifier = Modifier.testTag("toggle_original_button")
+                            )
+                        }
+                        IconButton(
+                            onClick = onToggleBoxes,
+                            modifier = Modifier.testTag("toggle_boxes_button")
+                        ) {
+                            Icon(
+                                imageVector = if (showTargetBoxes) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                contentDescription = "نمایش یا مخفی‌کردن کادر چهره و پلاک",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
@@ -496,12 +521,13 @@ private fun CompletedResultViewport(
             if (result.isVideo && result.enhancedVideoPath != null) {
                 ForensicVideoPlayer(videoFilePath = result.enhancedVideoPath)
             } else if (result.enhancedBitmap != null) {
-                BeforeAfterComparisonViewer(
+                CleanForensicOutputViewer(
                     originalBitmap = result.originalBitmap,
                     enhancedBitmap = result.enhancedBitmap,
                     faces = result.faces,
                     plates = result.plates,
-                    showTargetBoxes = showTargetBoxes
+                    showTargetBoxes = showTargetBoxes,
+                    showOriginal = showOriginal
                 )
             }
 
