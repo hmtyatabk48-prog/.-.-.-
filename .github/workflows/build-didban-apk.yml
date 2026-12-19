@@ -1,4 +1,4 @@
-name: Didban Optic APK Build
+name: Didban Optic APK Build & Release
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: didban-apk-${{ github.ref }}
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build Debug APK
+    name: Build & Sign Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -63,12 +63,54 @@ jobs:
           else
             gradle :app:assembleDebug --no-daemon --stacktrace
           fi
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload APK for download
+      - name: Align, Sign (v1+v2+v3) and Verify APK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT_DIR="$SDK_ROOT/build-tools/$(ls -1 "$SDK_ROOT/build-tools" | sort -V | tail -n 1)"
+          SRC_APK="app/build/outputs/apk/debug/app-debug.apk"
+          OUT_APK="didban-optic.apk"
+
+          echo "Using build-tools: $BT_DIR"
+          if "$BT_DIR/zipalign" -P 16 -f 4 "$SRC_APK" "$OUT_APK" 2>/dev/null; then
+            echo "Aligned with 16KB page alignment"
+          else
+            "$BT_DIR/zipalign" -p -f 4 "$SRC_APK" "$OUT_APK"
+            echo "Aligned with 4KB page alignment"
+          fi
+
+          "$BT_DIR/apksigner" sign \
+            --ks debug.keystore \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --min-sdk-version 21 \
+            "$OUT_APK"
+
+          "$BT_DIR/apksigner" verify --min-sdk-version 21 "$OUT_APK"
+          "$BT_DIR/aapt2" dump badging "$OUT_APK" | grep -E "package:|minSdkVersion|targetSdkVersion|native-code"
+          ls -lh "$OUT_APK"
+
+      - name: Publish direct APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="didban-optic-latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" didban-optic.apk --clobber
+          else
+            gh release create "$TAG" didban-optic.apk \
+              --title "Didban Optic APK" \
+              --notes "فایل نصبی مستقیم دیدبان اپتیک (امضاشده با v1+v2+v3). مستقیم دانلود و نصب کنید."
+          fi
+
+      - name: Upload APK artifact backup
         uses: actions/upload-artifact@v4
         with:
           name: didban-optic-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: didban-optic.apk
           if-no-files-found: error
           retention-days: 30
